@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Decision & Execution Log</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide-react@latest/dist/umd/lucide.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'brand-cyan': 'rgb(34 211 238)', // Tailwind 'cyan-400'
+                        'brand-gray': 'rgb(17 24 39)', // Tailwind 'gray-900'
+                        'brand-light': 'rgb(31 41 55)', // Tailwind 'gray-800'
+                        'brand-border': 'rgb(55 65 81)', // Tailwind 'gray-700'
+                    },
+                    keyframes: {
+                        spin: {
+                            '0%': { transform: 'rotate(0deg)' },
+                            '100%': { transform: 'rotate(360deg)' },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        }
+                    },
+                    animation: {
+                        spin: 'spin 1s linear infinite',
+                        fadeIn: 'fadeIn 0.3s ease-out forwards',
+                    }
+                },
+            },
+        };
+    </script>
+    
+    <style>
+        /* Custom Styles */
+        body {
+            background-color: theme('colors.brand-gray');
+            color: theme('colors.gray.200');
+            font-family: theme('fontFamily.sans');
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Webkit Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: theme('colors.brand-light');
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: theme('colors.brand-border');
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: theme('colors.gray.600');
+        }
+
+        /* Glassmorphism Effect */
+        .glass-panel {
+            background: rgba(31, 41, 55, 0.6); /* bg-gray-800/60 */
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid theme('colors.brand-border');
+            border-radius: theme('borderRadius.lg');
+        }
+
+        /* Form Input Styles */
+        .form-input, .form-textarea {
+            background-color: theme('colors.brand-gray');
+            border: 1px solid theme('colors.brand-border');
+            border-radius: theme('borderRadius.md');
+            color: theme('colors.gray.100');
+            padding: 0.75rem 1rem;
+            width: 100%;
+            transition: all 0.2s ease;
+        }
+        .form-input:focus, .form-textarea:focus {
+            outline: none;
+            border-color: theme('colors.brand-cyan');
+            box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.3);
+        }
+        .form-textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        .form-label {
+            display: block;
+            font-weight: 500;
+            color: theme('colors.gray.300');
+            margin-bottom: 0.5rem;
+        }
+
+        /* Button Styles */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.6rem 1rem;
+            border-radius: theme('borderRadius.md');
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+            gap: 0.5rem; /* For icons */
+        }
+        .btn-primary {
+            background-color: theme('colors.brand-cyan');
+            color: theme('colors.brand-gray');
+            border-color: theme('colors.brand-cyan');
+        }
+        .btn-primary:hover {
+            background-color: rgb(103 232 249); /* cyan-300 */
+            border-color: rgb(103 232 249);
+        }
+        .btn-secondary {
+            background-color: theme('colors.brand-light');
+            color: theme('colors.gray.200');
+            border-color: theme('colors.brand-border');
+        }
+        .btn-secondary:hover {
+            background-color: theme('colors.gray.700');
+        }
+        .btn-danger {
+            background-color: theme('colors.red.600');
+            color: theme('colors.white');
+            border-color: theme('colors.red.600');
+        }
+        .btn-danger:hover {
+            background-color: theme('colors.red.700');
+        }
+        .btn-icon {
+            padding: 0.5rem;
+            background: transparent;
+        }
+        .btn-icon:hover {
+            background-color: theme('colors.brand-light');
+            color: theme('colors.brand-cyan');
+        }
+
+        /* Loader */
+        .loader {
+            width: 48px;
+            height: 48px;
+            border: 4px solid theme('colors.brand-border');
+            border-top-color: theme('colors.brand-cyan');
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+
+    <div id="app" class="flex flex-col min-h-screen">
+        <!-- Header -->
+        <header class="sticky top-0 z-20 w-full glass-panel shadow-lg border-b border-brand-border/50">
+            <div class="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div class="flex h-16 items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <svg class="h-8 w-8 text-brand-cyan" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22h6a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M4 12.181a2 2 0 1 1 4 0V15a2 2 0 0 1-4 0v-2.819Z"/><path d="M4 18.181a2 2 0 1 1 4 0V21a2 2 0 0 1-4 0v-2.819Z"/></svg>
+                        <h1 class="text-xl font-bold text-white">Decision & Execution Log</h1>
+                    </div>
+                    <div id="auth-container" class="flex items-center gap-3">
+                        <span id="user-display" class_="text-sm text-gray-300 hidden"></span>
+                        <button id="login-button" class="btn btn-primary hidden">
+                            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
+                            <span>Google 로그인</span>
+                        </button>
+                        <button id="logout-button" class="btn btn-secondary hidden">
+                            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                            <span>로그아웃</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-grow container mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+            
+            <!-- Global Loader -->
+            <div id="loader" class="fixed inset-0 z-50 flex items-center justify-center bg-brand-gray/80 backdrop-blur-sm hidden">
+                <div class="loader"></div>
+            </div>
+
+            <!-- Error Message -->
+            <div id="error-message" class="hidden glass-panel border-red-500 p-4 rounded-lg mb-6 text-red-300"></div>
+
+            <!-- Logged Out View -->
+            <div id="logged-out-view" class="hidden text-center glass-panel p-10 mt-10 animate-fadeIn">
+                <svg class="mx-auto h-16 w-16 text-brand-cyan" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
+                <h2 class="mt-4 text-2xl font-bold text-white">로그인 필요</h2>
+                <p class="mt-2 text-gray-300">회의록을 관리하려면 Google 계정으로 로그인해 주세요.</p>
+                <p class="mt-2 text-sm text-gray-500">데이터는 사용자 계정에 안전하게 비공개로 저장됩니다.</p>
+            </div>
+
+            <!-- Logged In View -->
+            <div id="logged-in-view" class="hidden grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 h-full animate-fadeIn">
+                
+                <!-- Left Panel: Log List -->
+                <aside class="md:col-span-1 lg:col-span-1 glass-panel p-4 h-full max-h-[calc(100vh-12rem)] flex flex-col">
+                    <button id="new-log-button" class="btn btn-primary w-full mb-4">
+                        <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                        <span>새 회의록 작성</span>
+                    </button>
+                    <div class="overflow-y-auto flex-grow">
+                        <div id="log-list" class="space-y-2">
+                            <!-- Log items will be injected here -->
+                            <p class="text-sm text-gray-500 text-center py-4">회의록이 없습니다.</p>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Right Panel: Log Editor -->
+                <section class="md:col-span-2 lg:col-span-3 glass-panel p-6 h-full max-h-[calc(100vh-12rem)] overflow-y-auto">
+                    <form id="log-form" class="space-y-8">
+                        
+                        <!-- 0. Log Title (Custom) -->
+                        <div>
+                            <label for="log-title" class="form-label">회의 제목</label>
+                            <input type="text" id="log-title" name="log-title" class="form-input text-2xl font-bold" placeholder="예: 4분기 전략 수립 회의" required>
+                            <input type="hidden" id="current-log-id">
+                        </div>
+
+                        <!-- 1. Metadata -->
+                        <div class="space-y-4 p-4 border border-brand-border rounded-lg">
+                            <h3 class="text-lg font-semibold text-brand-cyan mb-3">1. 메타데이터 (Metadata)</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="log-modality" class="form-label">회의 방식 (Modality)</label>
+                                    <input type="text" id="log-modality" name="log-modality" class="form-input" placeholder="예: Hybrid, Live-VR, Online">
+                                </div>
+                                <div>
+                                    <label for="log-verifier" class="form-label">로그 검토자 (Verifier)</label>
+                                    <input type="text" id="log-verifier" name="log-verifier" class="form-input" placeholder="예: 홍길동 (PM)">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="log-participants" class="form-label">참여자 (Participants)</label>
+                                <input type="text" id="log-participants" name="log-participants" class="form-input" placeholder="예: 홍길동, 이순신, Athena-Bot">
+                            </div>
+                            <div>
+                                <label for="log-tags" class="form-label">태그 (Tags)</label>
+                                <input type="text" id="log-tags" name="log-tags" class="form-input" placeholder="쉼표로 구분: #Q4Strategy, #Budget, #Decision">
+                            </div>
+                        </div>
+
+                        <!-- 2. AI Summary & Key Decisions -->
+                        <div class="space-y-4 p-4 border border-brand-border rounded-lg">
+                            <h3 class="text-lg font-semibold text-brand-cyan mb-3">2. AI 자동 요약 및 핵심 결정</h3>
+                            <div>
+                                <label for="log-ai-summary" class="form-label">AI 3줄 요약 (AI Summary)</label>
+                                <textarea id="log-ai-summary" name="log-ai-summary" class="form-textarea" placeholder="회의의 가장 중요한 결론 3줄을 입력합니다."></textarea>
+                            </div>
+                            <div>
+                                <label for="log-decisions" class="form-label">최종 결정 사항 (Final Decisions)</label>
+                                <textarea id="log-decisions" name="log-decisions" class="form-textarea" placeholder="D-01: ...&#10;D-02: ..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- 3. Action & Tracking Dashboard -->
+                        <div class="space-y-4 p-4 border border-brand-border rounded-lg">
+                            <div class="flex justify-between items-center mb-3">
+                                <h3 class="text-lg font-semibold text-brand-cyan">3. 실행 및 추적 대시보드 (Action Items)</h3>
+                                <button type="button" id="add-action-item" class="btn btn-secondary">
+                                    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                                    <span>항목 추가</span>
+                                </button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full min-w-[600px] text-left">
+                                    <thead class="border-b border-brand-border text-sm text-gray-400">
+                                        <tr>
+                                            <th class="p-2">Action Item</th>
+                                            <th class="p-2 w-32">Owner</th>
+                                            <th class="p-2 w-32">Due Date</th>
+                                            <th class="p-2 w-28">Status</th>
+                                            <th class="p-2 w-16"></th> <!-- Delete -->
+                                        </tr>
+                                    </thead>
+                                    <tbody id="action-items-body" class="divide-y divide-brand-border">
+                                        <!-- Action items will be injected here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 4. Rationale & Context -->
+                        <div class="space-y-4 p-4 border border-brand-border rounded-lg">
+                            <h3 class="text-lg font-semibold text-brand-cyan mb-3">4. 논의 맥락 및 결정 배경 (Rationale)</h3>
+                            <textarea id="log-context" name="log-context" class="form-textarea h-48" placeholder="각 안건(Agenda)별 논의 배경, 데이터, 기각된 안, 그리고 '왜' 그렇게 결정했는지 상세히 기록합니다."></textarea>
+                        </div>
+                        
+                        <!-- 5. Archives -->
+                        <div class="space-y-4 p-4 border border-brand-border rounded-lg">
+                            <h3 class="text-lg font-semibold text-brand-cyan mb-3">5. 아카이브 (Archives)</h3>
+                            <textarea id="log-archives" name="log-archives" class="form-textarea" placeholder="[Link: Full Transcript]&#10;[Link: Figma/Visuals]&#10;[Parking Lot] 보류 안건: ..."></textarea>
+                        </div>
+
+                        <!-- Form Actions -->
+                        <div class="flex items-center justify-end gap-4 pt-4 border-t border-brand-border">
+                            <button type="button" id="delete-log-button" class="btn btn-danger hidden">
+                                <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                                <span>삭제</span>
+                            </button>
+                            <button type="submit" id="save-log-button" class="btn btn-primary">
+                                <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
+                                <span>저장</span>
+                            </button>
+                        </div>
+                    </form>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 hidden animate-fadeIn">
+        <div class="fixed inset-0 bg-brand-gray/80 backdrop-blur-sm" id="delete-modal-backdrop"></div>
+        <div class="glass-panel z-50 w-full max-w-md p-6 shadow-2xl">
+            <h3 class="text-xl font-bold text-white mb-2">회의록 삭제</h3>
+            <p class="text-gray-300 mb-6">이 회의록을 정말로 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</p>
+            <div class="flex justify-end gap-4">
+                <button id="cancel-delete-button" class="btn btn-secondary">취소</button>
+                <button id="confirm-delete-button" class="btn btn-danger">삭제 확인</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        // Firebase SDK imports
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            onAuthStateChanged, 
+            GoogleAuthProvider, 
+            signInWithPopup, 
+            signOut,
+            signInWithCustomToken
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            collection, 
+            addDoc, 
+            setDoc, 
+            deleteDoc, 
+            onSnapshot, 
+            query, 
+            serverTimestamp,
+            setLogLevel
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Global Config & State ---
+        let app, db, auth;
+        let userId = null;
+        let appId = 'default-app-id';
+        let currentLogId = null;
+        let logListenerUnsubscribe = null;
+        let logsCache = []; // To hold the loaded logs
+        
+        // --- DOM Elements ---
+        const ui = {
+            loader: document.getElementById('loader'),
+            errorMessage: document.getElementById('error-message'),
+            authContainer: document.getElementById('auth-container'),
+            userDisplay: document.getElementById('user-display'),
+            loginButton: document.getElementById('login-button'),
+            logoutButton: document.getElementById('logout-button'),
+            loggedOutView: document.getElementById('logged-out-view'),
+            loggedInView: document.getElementById('logged-in-view'),
+            logList: document.getElementById('log-list'),
+            newLogButton: document.getElementById('new-log-button'),
+            logForm: document.getElementById('log-form'),
+            logTitle: document.getElementById('log-title'),
+            currentLogIdInput: document.getElementById('current-log-id'),
+            deleteLogButton: document.getElementById('delete-log-button'),
+            saveLogButton: document.getElementById('save-log-button'),
+            actionItemsBody: document.getElementById('action-items-body'),
+            addActionButton: document.getElementById('add-action-item'),
+            deleteModal: document.getElementById('delete-modal'),
+            cancelDeleteButton: document.getElementById('cancel-delete-button'),
+            confirmDeleteButton: document.getElementById('confirm-delete-button'),
+            deleteModalBackdrop: document.getElementById('delete-modal-backdrop'),
+        };
+
+        // --- UI Helper Functions ---
+        
+        /**
+         * Shows or hides the global loader.
+         * @param {boolean} show - True to show, false to hide.
+         */
+        function showLoader(show) {
+            ui.loader.classList.toggle('hidden', !show);
+        }
+
+        /**
+         * Displays an error message.
+         * @param {string} message - The error message to display.
+         */
+        function showError(message) {
+            console.error(message);
+            ui.errorMessage.textContent = `[오류] ${message}`;
+            ui.errorMessage.classList.remove('hidden');
+        }
+
+        /**
+         * Clears the error message.
+         */
+        function clearError() {
+            ui.errorMessage.textContent = '';
+            ui.errorMessage.classList.add('hidden');
+        }
+
+        /**
+         * Generates a simple UUID for new items.
+         */
+        function generateUUID() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+        
+        /**
+         * Toggles UI elements based on auth state.
+         * @param {object|null} user - The Firebase user object.
+         */
+        function updateAuthStateUI(user) {
+            if (user) {
+                ui.userDisplay.textContent = user.displayName || user.email;
+                ui.userDisplay.classList.remove('hidden');
+                ui.loginButton.classList.add('hidden');
+                ui.logoutButton.classList.remove('hidden');
+                ui.loggedOutView.classList.add('hidden');
+                ui.loggedInView.classList.remove('hidden');
+            } else {
+                ui.userDisplay.textContent = '';
+                ui.userDisplay.classList.add('hidden');
+                ui.loginButton.classList.remove('hidden');
+                ui.logoutButton.classList.add('hidden');
+                ui.loggedOutView.classList.remove('hidden');
+                ui.loggedInView.classList.add('hidden');
+                ui.logList.innerHTML = '<p class="text-sm text-gray-500 text-center py-4">회의록이 없습니다.</p>';
+            }
+        }
+
+        /**
+         * Renders the list of logs in the left panel.
+         * @param {Array<object>} logs - Array of log objects from Firestore.
+         */
+        function renderLogList(logs) {
+            if (logs.length === 0) {
+                ui.logList.innerHTML = '<p class="text-sm text-gray-500 text-center py-4">회의록이 없습니다.</p>';
+                return;
+            }
+
+            ui.logList.innerHTML = ''; // Clear list
+            logs.forEach(log => {
+                const item = document.createElement('button');
+                item.className = `w-full text-left p-3 rounded-md transition-colors ${log.id === currentLogId ? 'bg-brand-cyan/20 text-brand-cyan' : 'hover:bg-brand-light'}`;
+                item.setAttribute('data-id', log.id);
+                
+                const title = log['log-title'] || '제목 없음';
+                const date = log.createdAt ? new Date(log.createdAt.seconds * 1000).toLocaleDateString('ko-KR') : '날짜 없음';
+                
+                item.innerHTML = `
+                    <div class="font-medium truncate">${title}</div>
+                    <div class="text-xs text-gray-400">${date}</div>
+                `;
+                item.onclick = () => handleSelectLog(log.id);
+                ui.logList.appendChild(item);
+            });
+        }
+
+        /**
+         * Clears the form to a blank state.
+         */
+        function clearForm() {
+            ui.logForm.reset();
+            ui.currentLogIdInput.value = '';
+            ui.actionItemsBody.innerHTML = '';
+            currentLogId = null;
+            ui.deleteLogButton.classList.add('hidden');
+            // Deselect all items in the list
+            document.querySelectorAll('#log-list button').forEach(btn => {
+                btn.classList.remove('bg-brand-cyan/20', 'text-brand-cyan');
+                btn.classList.add('hover:bg-brand-light');
+            });
+            ui.logTitle.focus();
+        }
+        
+        /**
+         * Renders a single row in the Action Items table.
+         * @param {object} [item] - Optional item data.
+         */
+        function renderActionItemRow(item = {}) {
+            const tr = document.createElement('tr');
+            tr.className = 'action-item-row';
+            tr.setAttribute('data-id', item.id || generateUUID());
+            
+            tr.innerHTML = `
+                <td class="p-2"><input type="text" class="form-input text-sm p-2" name="action-title" value="${item['action-title'] || ''}" placeholder="실행 항목"></td>
+                <td class="p-2"><input type="text" class="form-input text-sm p-2" name="action-owner" value="${item['action-owner'] || ''}" placeholder="담당자"></td>
+                <td class="p-2"><input type="date" class="form-input text-sm p-2" name="action-due" value="${item['action-due'] || ''}"></td>
+                <td class="p-2">
+                    <select class="form-input text-sm p-2" name="action-status">
+                        <option value="To-Do" ${item['action-status'] === 'To-Do' ? 'selected' : ''}>To-Do</option>
+                        <option value="In-Progress" ${item['action-status'] === 'In-Progress' ? 'selected' : ''}>In-Progress</option>
+                        <option value="Done" ${item['action-status'] === 'Done' ? 'selected' : ''}>Done</option>
+                        <option value="Blocked" ${item['action-status'] === 'Blocked' ? 'selected' : ''}>Blocked</option>
+                    </select>
+                </td>
+                <td class="p-2 text-center">
+                    <button type="button" class="btn-icon text-gray-500 hover:text-red-500 delete-action-item">
+                        <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    </button>
+                </td>
+            `;
+            ui.actionItemsBody.appendChild(tr);
+        }
+
+        /**
+         * Populates the form with data from a selected log.
+         * @param {object} logData - The log data object.
+         */
+        function populateForm(logData) {
+            if (!logData) {
+                clearForm();
+                return;
+            }
+            
+            clearForm(); // Clear first
+            currentLogId = logData.id;
+            ui.currentLogIdInput.value = logData.id;
+            
+            // Populate all form fields
+            for (const key in logData) {
+                const element = ui.logForm.elements[key];
+                if (element) {
+                    element.value = logData[key] || '';
+                }
+            }
+
+            // Populate Action Items
+            ui.actionItemsBody.innerHTML = '';
+            if (logData.actionItems && Array.isArray(logData.actionItems)) {
+                logData.actionItems.forEach(item => renderActionItemRow(item));
+            }
+            
+            ui.deleteLogButton.classList.remove('hidden');
+        }
+
+        /**
+         * Gathers all data from the form into an object.
+         * @returns {object} The structured log data.
+         */
+        function getFormData() {
+            const formData = new FormData(ui.logForm);
+            const data = {};
+            
+            // Get standard form fields
+            for (const [key, value] of formData.entries()) {
+                data[key] = value;
+            }
+
+            // Get dynamic action items
+            const actionItems = [];
+            ui.actionItemsBody.querySelectorAll('.action-item-row').forEach(row => {
+                const item = {
+                    id: row.getAttribute('data-id'),
+                    'action-title': row.querySelector('[name="action-title"]').value,
+                    'action-owner': row.querySelector('[name="action-owner"]').value,
+                    'action-due': row.querySelector('[name="action-due"]').value,
+                    'action-status': row.querySelector('[name="action-status"]').value,
+                };
+                actionItems.push(item);
+            });
+            data.actionItems = actionItems;
+
+            // Remove empty hidden ID if new log
+            if (!data['current-log-id']) {
+                delete data['current-log-id'];
+            }
+            
+            return data;
+        }
+
+        /**
+         * Shows or hides the delete confirmation modal.
+         * @param {boolean} show - True to show, false to hide.
+         */
+        function showDeleteConfirmModal(show) {
+            ui.deleteModal.classList.toggle('hidden', !show);
+        }
+
+        // --- Firebase Auth Functions ---
+
+        /**
+         * Initiates Google Sign-In.
+         */
+        async function signInWithGoogle() {
+            clearError();
+            const provider = new GoogleAuthProvider();
+            try {
+                showLoader(true);
+                await signInWithPopup(auth, provider);
+                // onAuthStateChanged will handle the UI update
+            } catch (error) {
+                showError(`Google 로그인 실패: ${error.message}`);
+            } finally {
+                showLoader(false);
+            }
+        }
+
+        /**
+         * Signs the user out.
+         */
+        async function signOutUser() {
+            clearError();
+            try {
+                await signOut(auth);
+                // onAuthStateChanged will handle UI update
+                userId = null;
+                currentLogId = null;
+                logsCache = [];
+                clearForm();
+                cleanupListener();
+            } catch (error) {
+                showError(`로그아웃 실패: ${error.message}`);
+            }
+        }
+        
+        /**
+         * Unsubscribes from the Firestore listener.
+         */
+        function cleanupListener() {
+            if (logListenerUnsubscribe) {
+                logListenerUnsubscribe();
+                logListenerUnsubscribe = null;
+            }
+        }
+        
+        // --- Firestore CRUD Functions ---
+        
+        /**
+         * Gets the Firestore collection path for the user's logs.
+         * @returns {string} The collection path.
+         */
+        function getLogsCollectionRef() {
+            if (!userId) throw new Error("User ID is not set.");
+            if (!appId) throw new Error("App ID is not set.");
+            return `/artifacts/${appId}/users/${userId}/decision-logs`;
+        }
+
+        /**
+         * Loads logs for the current user and listens for real-time updates.
+         */
+        function loadUserLogs() {
+            if (!userId) return;
+            
+            cleanupListener(); // Unsubscribe from any previous listener
+            clearError();
+            showLoader(true);
+
+            try {
+                const collectionPath = getLogsCollectionRef();
+                const q = query(collection(db, collectionPath));
+                
+                logListenerUnsubscribe = onSnapshot(q, (querySnapshot) => {
+                    logsCache = [];
+                    querySnapshot.forEach((doc) => {
+                        logsCache.push({ id: doc.id, ...doc.data() });
+                    });
+                    
+                    // Client-side sorting (newest first)
+                    logsCache.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+                    
+                    renderLogList(logsCache);
+                    
+                    // If the currently selected log is still in the cache, refresh the form
+                    if (currentLogId) {
+                        const updatedLog = logsCache.find(log => log.id === currentLogId);
+                        if (updatedLog) {
+                            populateForm(updatedLog);
+                        } else {
+                            // The log was deleted by another client
+                            clearForm();
+                        }
+                    }
+                    
+                    showLoader(false);
+                }, (error) => {
+                    showError(`데이터 로딩 실패: ${error.message}`);
+                    showLoader(false);
+                });
+                
+            } catch (error) {
+                showError(`Firestore 리스너 설정 실패: ${error.message}`);
+                showLoader(false);
+            }
+        }
+
+        /**
+         * Handles selecting a log from the list.
+         * @param {string} id - The ID of the log to select.
+         */
+        function handleSelectLog(id) {
+            clearError();
+            const logData = logsCache.find(log => log.id === id);
+            if (logData) {
+                populateForm(logData);
+                // Update list styling
+                document.querySelectorAll('#log-list button').forEach(btn => {
+                    const isSelected = btn.getAttribute('data-id') === id;
+                    btn.classList.toggle('bg-brand-cyan/20', isSelected);
+                    btn.classList.toggle('text-brand-cyan', isSelected);
+                    btn.classList.toggle('hover:bg-brand-light', !isSelected);
+                });
+            } else {
+                showError("선택한 로그를 찾을 수 없습니다.");
+            }
+        }
+        
+        /**
+         * Handles the form submission to save or create a log.
+         * @param {Event} e - The form submit event.
+         */
+        async function handleSaveLog(e) {
+            e.preventDefault();
+            if (!userId) {
+                showError("로그인이 필요합니다.");
+                return;
+            }
+            
+            clearError();
+            showLoader(true);
+            
+            const logData = getFormData();
+            const logId = logData['current-log-id'];
+            delete logData['current-log-id']; // Don't save this field in document
+
+            try {
+                const collectionPath = getLogsCollectionRef();
+                
+                if (logId) {
+                    // Update existing log
+                    const docRef = doc(db, collectionPath, logId);
+                    await setDoc(docRef, {
+                        ...logData,
+                        updatedAt: serverTimestamp()
+                    }, { merge: true });
+                } else {
+                    // Create new log
+                    const docRef = await addDoc(collection(db, collectionPath), {
+                        ...logData,
+                        owner: userId,
+                        createdAt: serverTimestamp()
+                    });
+                    currentLogId = docRef.id; // Set new ID to stay on this log
+                }
+                
+                // onSnapshot will handle the UI update
+                
+            } catch (error) {
+                showError(`저장 실패: ${error.message}`);
+            } finally {
+                showLoader(false);
+            }
+        }
+
+        /**
+         * Handles the confirmed deletion of a log.
+         */
+        async function handleDeleteConfirmed() {
+            if (!userId || !currentLogId) {
+                showError("삭제할 항목이 선택되지 않았거나 로그인이 필요합니다.");
+                return;
+            }
+            
+            clearError();
+            showLoader(true);
+            
+            try {
+                const docRef = doc(db, getLogsCollectionRef(), currentLogId);
+                await deleteDoc(docRef);
+                // onSnapshot will handle UI update
+                clearForm();
+                currentLogId = null;
+            } catch (error) {
+                showError(`삭제 실패: ${error.message}`);
+            } finally {
+                showLoader(false);
+                showDeleteConfirmModal(false);
+            }
+        }
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // 1. Get global configs
+            try {
+                // Try to get injected config
+                if (typeof __firebase_config !== 'undefined') {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    app = initializeApp(firebaseConfig);
+                } else {
+                    // Fallback for local testing (REPLACE with your config)
+                    console.warn("Firebase config not found. Using placeholder.");
+                    // const firebaseConfig = { apiKey: "...", authDomain: "...", ... };
+                    // app = initializeApp(firebaseConfig);
+                    throw new Error("Firebase 설정이 감지되지 않았습니다.");
+                }
+
+                if (typeof __app_id !== 'undefined') {
+                    appId = __app_id;
+                } else {
+                     console.warn("App ID not found. Using 'default-app-id'.");
+                }
+
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setLogLevel('debug'); // Enable Firestore debug logging
+
+            } catch (error) {
+                showError(error.message);
+                showLoader(false);
+                return; // Stop initialization if Firebase fails
+            }
+
+            // 2. Setup Auth Listener
+            onAuthStateChanged(auth, (user) => {
+                showLoader(true);
+                if (user) {
+                    userId = user.uid;
+                    updateAuthStateUI(user);
+                    loadUserLogs(); // Load data for the logged-in user
+                } else {
+                    userId = null;
+                    updateAuthStateUI(null);
+                    cleanupListener(); // Stop listening
+                    logsCache = [];
+                    clearForm();
+                    showLoader(false);
+                }
+            });
+
+            // 3. Handle initial auth token (if provided)
+            (async () => {
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        showLoader(true);
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                        // onAuthStateChanged will handle the rest
+                    } else {
+                        // No token, show the login button.
+                        // onAuthStateChanged will fire with user=null
+                        updateAuthStateUI(null);
+                    }
+                } catch (error) {
+                    showError(`초기 인증 실패: ${error.message}`);
+                    showLoader(false);
+                    updateAuthStateUI(null); // Show login button on failure
+                }
+            })();
+
+
+            // 4. Setup Event Listeners
+            ui.loginButton.onclick = signInWithGoogle;
+            ui.logoutButton.onclick = signOutUser;
+            ui.newLogButton.onclick = clearForm;
+            ui.logForm.onsubmit = handleSaveLog;
+            
+            // Action Item buttons
+            ui.addActionButton.onclick = () => renderActionItemRow();
+            ui.actionItemsBody.onclick = (e) => {
+                const deleteButton = e.target.closest('.delete-action-item');
+                if (deleteButton) {
+                    deleteButton.closest('tr').remove();
+                }
+            };
+            
+            // Delete Modal buttons
+            ui.deleteLogButton.onclick = () => showDeleteConfirmModal(true);
+            ui.cancelDeleteButton.onclick = () => showDeleteConfirmModal(false);
+            ui.deleteModalBackdrop.onclick = () => showDeleteConfirmModal(false);
+            ui.confirmDeleteButton.onclick = handleDeleteConfirmed;
+
+            // 5. Initialize Lucide icons
+            lucide.createIcons();
+        });
+
+    </script>
+</body>
+</html>
