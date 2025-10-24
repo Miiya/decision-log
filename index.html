@@ -820,9 +820,29 @@
             // 1. Get global configs
             try {
                 // Try to get injected config
-                if (typeof __firebase_config !== 'undefined') {
-                    const firebaseConfig = JSON.parse(__firebase_config);
-                    app = initializeApp(firebaseConfig);
+
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-analytics.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "AIzaSyAGfs3dTNgRjxcmO3AEnuL2ZNYP_TNktpw",
+    authDomain: "decision-172b9.firebaseapp.com",
+    projectId: "decision-172b9",
+    storageBucket: "decision-172b9.firebasestorage.app",
+    messagingSenderId: "426626755177",
+    appId: "1:426626755177:web:57a00c477d3f613750d0f8",
+    measurementId: "G-KPNQQRY3B0"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+
                 } else {
                     // Fallback for local testing (REPLACE with your config)
                     console.warn("Firebase config not found. Using placeholder.");
